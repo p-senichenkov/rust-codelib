@@ -52,6 +52,23 @@ pub trait FieldElement:
     }
 }
 
+/// Конечное поле с нумерацией элементов.
+///
+/// Кроме арифметики [`FieldElement`] контракт задаёт порядок поля `q` и биекцию
+/// между элементами и числами `0..q`. Номер нуля поля должен быть равен `0`.
+///
+/// Реализации предоставлены для `gf2m::Gf<N, POLY>` и `gfpm::Gf<P, M, POLY>`.
+pub trait EnumerableField: FieldElement {
+    /// Порядок поля `q`.
+    fn order() -> u128;
+
+    /// Элемент с номером `index` или `None`, если `index >= q`.
+    fn from_index(index: u64) -> Option<Self>;
+
+    /// Номер элемента в диапазоне `0..q`.
+    fn to_index(self) -> u64;
+}
+
 impl<const N: usize, const POLY: u32> FieldElement for gf2m::Gf<N, POLY> {
     fn zero() -> Self {
         gf2m::Gf::<N, POLY>::zero()
@@ -77,5 +94,59 @@ impl<const P: u32, const M: usize, const POLY: u128> FieldElement for gfpm::Gf<P
 
     fn inv(self) -> Self {
         gfpm::Gf::<P, M, POLY>::inv(self)
+    }
+}
+
+impl<const N: usize, const POLY: u32> EnumerableField for gf2m::Gf<N, POLY> {
+    fn order() -> u128 {
+        Self::ORDER
+    }
+
+    fn from_index(index: u64) -> Option<Self> {
+        gf2m::Gf::<N, POLY>::from_index(index)
+    }
+
+    fn to_index(self) -> u64 {
+        gf2m::Gf::<N, POLY>::to_index(self)
+    }
+}
+
+impl<const P: u32, const M: usize, const POLY: u128> EnumerableField for gfpm::Gf<P, M, POLY> {
+    fn order() -> u128 {
+        Self::ORDER
+    }
+
+    fn from_index(index: u64) -> Option<Self> {
+        gfpm::Gf::<P, M, POLY>::from_index(index)
+    }
+
+    fn to_index(self) -> u64 {
+        gfpm::Gf::<P, M, POLY>::to_index(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EnumerableField;
+    use gf2m::Gf256;
+    use gfpm::{Gf13, Gf9};
+
+    fn round_trip<F: EnumerableField>() {
+        let q = F::order() as u64;
+        for i in 0..q {
+            let x = F::from_index(i).expect("index inside field");
+            assert_eq!(x.to_index(), i);
+        }
+        assert_eq!(F::from_index(q), None);
+        assert_eq!(F::from_index(0), Some(F::zero()));
+    }
+
+    #[test]
+    fn indices_are_bijective() {
+        round_trip::<Gf256>();
+        round_trip::<Gf13>();
+        round_trip::<Gf9>();
+        assert_eq!(Gf256::order(), 256);
+        assert_eq!(Gf9::order(), 9);
     }
 }
