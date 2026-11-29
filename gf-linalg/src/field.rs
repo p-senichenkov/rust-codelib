@@ -50,6 +50,20 @@ pub trait FieldElement:
     fn is_zero(self) -> bool {
         self == Self::zero()
     }
+
+    /// Возвращает элемент в степени `exponent`. Нулевая степень равна единице.
+    fn pow(self, mut exponent: u32) -> Self {
+        let mut base = self;
+        let mut result = Self::one();
+        while exponent != 0 {
+            if exponent & 1 != 0 {
+                result = result * base;
+            }
+            exponent >>= 1;
+            base = base * base;
+        }
+        result
+    }
 }
 
 /// Конечное поле с нумерацией элементов.
@@ -81,6 +95,10 @@ impl<const N: usize, const POLY: u32> FieldElement for gf2m::Gf<N, POLY> {
     fn inv(self) -> Self {
         gf2m::Gf::<N, POLY>::inv(self)
     }
+
+    fn pow(self, exponent: u32) -> Self {
+        gf2m::Gf::<N, POLY>::pow(self, exponent)
+    }
 }
 
 impl<const P: u32, const M: usize, const POLY: u128> FieldElement for gfpm::Gf<P, M, POLY> {
@@ -94,6 +112,10 @@ impl<const P: u32, const M: usize, const POLY: u128> FieldElement for gfpm::Gf<P
 
     fn inv(self) -> Self {
         gfpm::Gf::<P, M, POLY>::inv(self)
+    }
+
+    fn pow(self, exponent: u32) -> Self {
+        gfpm::Gf::<P, M, POLY>::pow(self, u64::from(exponent))
     }
 }
 
